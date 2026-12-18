@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Screen-Time &amp; Outdoor Tracker</title>
+<style>
+  :root {
+    --bg: #f6f8f4;
+    --card: #ffffff;
+    --ink: #1b2820;
+    --muted: #5a6b60;
+    --line: #dfe6de;
+    --screen: #3b6fd8;
+    --screen-soft: #e9f0fe;
+    --screen-dark: #254fa8;
+    --outdoor: #238653;
+    --outdoor-soft: #e6f6ed;
+    --outdoor-dark: #17613b;
+    --sun: #e59a1b;
+    --sun-soft: #fef5e2;
+    --warn: #c94632;
+    --warn-soft: #fdece9;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.35; }
+  body { padding: 12px 12px 28px; }
+  .wrap { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+
+  .hero {
+    background: linear-gradient(135deg, #1b5e42 0%, #247858 55%, #2f6db8 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: 0 4px 14px rgba(27, 94, 66, 0.18);
+  }
+  .hero h1 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+  .hero p { margin: 3px 0 0; font-size: 12.5px; opacity: 0.92; }
+  .hero-art { flex: 0 0 auto; width: 52px; height: 52px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 13px 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .card-title { font-size: 14px; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; margin: 0; }
+  .pill-meta { font-size: 11.5px; font-weight: 700; color: var(--muted); background: #f0f4ef; padding: 3px 8px; border-radius: 999px; }
+
+  /* Kids bar */
+  .kids-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .kid-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 2px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .kid-chip.active {
+    background: var(--outdoor-soft);
+    border-color: var(--outdoor);
+    color: var(--outdoor-dark);
+  }
+  .kid-del {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 800;
+    padding: 2px 5px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .kid-del.armed {
+    background: var(--warn);
+    color: #fff;
+  }
+  .add-kid-row { display: flex; gap: 8px; }
+  .add-kid-row input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 11px;
+    border-radius: 11px;
+    border: 1.5px solid var(--line);
+    font-size: 14px;
+    color: var(--ink);
+    background: #fafcfa;
+  }
+  .add-kid-row input:focus { outline: none; border-color: var(--outdoor); background: #fff; }
+  .btn-add {
+    padding: 9px 14px;
+    border-radius: 11px;
+    border: none;
+    background: var(--ink);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* Limit & Goal controls */
+  .goals-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .goal-box {
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    padding: 9px 10px;
+    background: #fbfdfb;
+  }
+  .goal-box.screen-box { border-color: #cbdafa; background: #f6f9ff; }
+  .goal-box.outdoor-box { border-color: #bfe4cf; background: #f4fbf7; }
+  .goal-label { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 6px; display: block; }
+  .stepper { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .step-btn {
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .step-val { font-size: 15px; font-weight: 800; color: var(--ink); text-align: center; }
+
+  /* Day selector */
+  .day-tabs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 10px; }
+  .day-tab {
+    padding: 7px 2px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: #fafcfa;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+  }
+  .day-tab.active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+  .day-tab .dot-row { display: flex; justify-content: center; gap: 3px; margin-top: 3px; height: 5px; }
+  .dot-s { width: 5px; height: 5px; border-radius: 50%; background: var(--screen); }
+  .dot-o { width: 5px; height: 5px; border-radius: 50%; background: var(--outdoor); }
+  .day-tab.active .dot-s { background: #8bb4ff; }
+  .day-tab.active .dot-o { background: #6ee0a1; }
+
+  /* Status banner */
+  .status-banner {
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .status-ok { background: var(--outdoor-soft); color: var(--outdoor-dark); }
+  .status-near { background: var(--sun-soft); color: #8c5905; }
+  .status-over { background: var(--warn-soft); color: var(--warn); }
+
+  /* Log panels */
+  .log-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .log-panel {
+    border-radius: 14px;
+    padding: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .log-panel.screen { background: var(--screen-soft); border: 1.5px solid #c6d8fc; }
+  .log-panel.outdoor { background: var(--outdoor-soft); border: 1.5px solid #bae2cb; }
+  .log-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .log-name { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 5px; }
+  .log-panel.screen .log-name { color: var(--screen-dark); }
+  .log-panel.outdoor .log-name { color: var(--outdoor-dark); }
+  .log-mins { font-size: 26px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.05; }
+  .log-panel.screen .log-mins { color: var(--screen-dark); }
+  .log-panel.outdoor .log-mins { color: var(--outdoor-dark); }
+  .log-sub { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .tap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tap-btn {
+    padding: 10px 6px;
+    border-radius: 10px;
+    border: none;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform 0.08s;
+  }
+  .tap-btn:active { transform: scale(0.96); }
+  .log-panel.screen .tap-btn { background: var(--screen); color: #fff; }
+  .log-panel.outdoor .tap-btn { background: var(--outdoor); color: #fff; }
+  .tap-btn.undo { background: #fff !important; color: var(--ink) !important; border: 1.5px solid var(--line); }
+
+  /* Progress bar */
+  .bar-track {
+    height: 10px;
+    background: #eef2ee;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 10px;
+    display: flex;
+  }
+  .bar-s { background: var(--screen); height: 100%; transition: width 0.2s; }
+  .bar-o { background: var(--outdoor); height: 100%; transition: width 0.2s; }
+  .bar-legend {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-top: 5px;
+  }
+
+  /* Weekly chart */
+  .chart-wrap { width: 100%; overflow: hidden; }
+  .chart-svg { width: 100%; height: auto; display: block; }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 6px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .swatch.s { background: var(--screen); }
+  .swatch.o { background: var(--outdoor); }
+  .swatch.l { width: 14px; height: 0; border-top: 2.5px dashed var(--warn); }
+
+  /* Summary stats */
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .stat-box { background: #f6f9f6; border: 1px solid var(--line); border-radius: 12px; padding: 9px 6px; text-align: center; }
+  .stat-num { font-size: 16px; font-weight: 900; color: var(--ink); }
+  .stat-lbl { font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+
+  /* Footer & Reset */
+  .actions-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .btn-reset {
+    padding: 9px 13px;
+    border-radius: 10px;
+    border: 1.5px solid #e4c5bf;
+    background: #fff;
+    color: var(--warn);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-reset.armed { background: var(--warn); color: #fff; border-color: var(--warn); }
+  .btn-demo {
+    padding: 9px 13px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .note {
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.45;
+    margin: 0;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <h1>Screen &amp; Outdoor Tracker</h1>
+      <p>Daily balance &amp; weekly bar chart · Saved on this device</p>
+    </div>
+    <svg class="hero-art" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="20" cy="20" r="10" fill="#ffd15c"/>
+      <g stroke="#ffd15c" stroke-width="3" stroke-linecap="round">
+        <line x1="20" y1="4" x2="20" y2="7"/>
+        <line x1="20" y1="33" x2="20" y2="36"/>
+        <line x1="4" y1="20" x2="7" y2="20"/>
+        <line x1="33" y1="20" x2="36" y2="20"/>
+        <line x1="9" y1="9" x2="11" y2="11"/>
+        <line x1="29" y1="29" x2="31" y2="31"/>
+      </g>
+      <path d="M8 54 C14 40, 26 40, 34 54 Z" fill="#6ee0a1"/>
+      <rect x="34" y="24" width="24" height="32" rx="4" fill="#ffffff" stroke="#1b2820" stroke-width="2.5"/>
+      <rect x="38" y="29" width="16" height="19" rx="2" fill="#8bb4ff"/>
+      <circle cx="46" cy="52" r="1.8" fill="#1b2820"/>
+    </svg>
+  </header>
+
+  <section class="card" aria-label="Kids">
+    <div class="card-head">
+      <h2 class="card-title">Who is logging?</h2>
+      <span class="pill-meta" id="kidCount">0 kids</span>
+    </div>
+    <div class="kids-row" id="kidsRow"></div>
+    <div class="add-kid-row">
+      <input id="kidInput" type="text" maxlength="24" placeholder="Add a kid's name (e.g. Lachy)" aria-label="Kid's name">
+      <button class="btn-add" id="addKidBtn" type="button">Add kid</button>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Daily targets">
+    <div class="card-head">
+      <h2 class="card-title">Daily targets for <span id="activeKidName">—</span></h2>
+      <span class="pill-meta">15 min steps</span>
+    </div>
+    <div class="goals-grid">
+      <div class="goal-box screen-box">
+        <span class="goal-label">Screen limit</span>
+        <div class="stepper">
+          <button class="step-btn" id="limitDown" type="button" aria-label="Decrease screen limit">−</button>
+          <span class="step-val" id="limitVal">90 min</span>
+          <button class="step-btn" id="limitUp" type="button" aria-label="Increase screen limit">+</button>
+        </div>
+      </div>
+      <div class="goal-box outdoor-box">
+        <span class="goal-label">Outdoor goal</span>
+        <div class="stepper">
+          <button class="step-btn" id="goalDown" type="button" aria-label="Decrease outdoor goal">−</button>
+          <span class="step-val" id="goalVal">60 min</span>
+          <button class="step-btn" id="goalUp" type="button" aria-label="Increase outdoor goal">+</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Daily log">
+    <div class="card-head">
+      <h2 class="card-title">Log time · <span id="activeDayLabel">Monday</span></h2>
+      <span class="pill-meta" id="dayTotalPill">0 min total</span>
+    </div>
+    <div class="day-tabs" id="dayTabs"></div>
+    <div class="status-banner status-ok" id="statusBanner">
+      <span id="statusText">Under limit · 90 min left</span>
+      <span id="outdoorBadge">Outdoor 0 / 60m</span>
+    </div>
+    <div class="log-grid">
+      <div class="log-panel screen">
+        <div class="log-top">
+          <span class="log-name">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="18" r="1.2" fill="currentColor"/></svg>
+            Screen
+          </span>
+        </div>
+        <div class="log-mins" id="screenMins">0 min</div>
+        <div class="log-sub" id="screenSub">0% of daily limit</div>
+        <div class="tap-grid">
+          <button class="tap-btn" data-kind="screen" data-delta="15" type="button">+15m</button>
+          <button class="tap-btn" data-kind="screen" data-delta="30" type="button">+30m</button>
+          <button class="tap-btn" data-kind="screen" data-delta="60" type="button">+60m</button>
+          <button class="tap-btn undo" data-kind="screen" data-delta="-15" type="button">−15m</button>
+        </div>
+      </div>
+      <div class="log-panel outdoor">
+        <div class="log-top">
+          <span class="log-name">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            Outdoor
+          </span>
+        </div>
+        <div class="log-mins" id="outdoorMins">0 min</div>
+        <div class="log-sub" id="outdoorSub">0% of outdoor goal</div>
+        <div class="tap-grid">
+          <button class="tap-btn" data-kind="outdoor" data-delta="15" type="button">+15m</button>
+          <button class="tap-btn" data-kind="outdoor" data-delta="30" type="button">+30m</button>
+          <button class="tap-btn" data-kind="outdoor" data-delta="60" type="button">+60m</button>
+          <button class="tap-btn undo" data-kind="outdoor" data-delta="-15" type="button">−15m</button>
+        </div>
+      </div>
+    </div>
+    <div class="bar-track" aria-label="Today's balance bar">
+      <div class="bar-s" id="balScreen" style="width:0%"></div>
+      <div class="bar-o" id="balOutdoor" style="width:0%"></div>
+    </div>
+    <div class="bar-legend">
+      <span id="balScreenTxt">Screen 0%</span>
+      <span id="balOutdoorTxt">Outdoor 0%</span>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Weekly bar chart">
+    <div class="card-head">
+      <h2 class="card-title">This week's bar chart</h2>
+      <span class="pill-meta" id="weekWinnerPill">No time logged yet</span>
+    </div>
+    <div class="chart-wrap">
+      <svg class="chart-svg" id="weekChart" viewBox="0 0 360 175" role="img" aria-label="Weekly screen time versus outdoor time bar chart"></svg>
+    </div>
+    <div class="legend-row">
+      <span class="legend-item"><span class="swatch s"></span>Screen time</span>
+      <span class="legend-item"><span class="swatch o"></span>Outdoor time</span>
+      <span class="legend-item"><span class="swatch l"></span>Daily screen limit</span>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-num" id="statScreen">0h 0m</div>
+        <div class="stat-lbl">Week screen</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statOutdoor">0h 0m</div>
+        <div class="stat-lbl">Week outdoor</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="statDaysOk">0 / 7</div>
+        <div class="stat-lbl">Under limit</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="actions-row" style="margin-bottom:10px;">
+      <button class="btn-demo" id="demoBtn" type="button">Load sample week</button>
+      <button class="btn-reset" id="resetBtn" type="button">Reset week</button>
+    </div>
+    <p class="note">
+      <strong>General guide only:</strong> Saved on this device only, with no accounts or internet needed. Adapt daily limits to suit your children's ages and your family routine (for Australian recommendations, see the Australian 24-Hour Movement Guidelines for Children and Young People). Sample names are made up.
+    </p>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "screen-time-tracker-data";
+  var DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  var FULL_DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  var armedKidId = null;
+  var resetArmed = false;
+
+  function emptyDays() {
+    return DAYS.map(function(){ return { s: 0, o: 0 }; });
+  }
+
+  function defaultState() {
+    return {
+      v: 1,
+      activeKid: 1,
+      activeDay: 0,
+      nextId: 2,
+      kids: [
+        { id: 1, name: "Lachy", limit: 90, goal: 60, days: emptyDays() }
+      ]
+    };
+  }
+
+  function sampleState() {
+    return {
+      v: 1,
+      activeKid: 1,
+      activeDay: 5,
+      nextId: 3,
+      kids: [
+        {
+          id: 1,
+          name: "Lachy",
+          limit: 90,
+          goal: 60,
+          days: [
+            { s: 60, o: 90 },
+            { s: 75, o: 75 },
+            { s: 105, o: 45 },
+            { s: 45, o: 120 },
+            { s: 90, o: 90 },
+            { s: 60, o: 105 },
+            { s: 30, o: 75 }
+          ]
+        },
+        {
+          id: 2,
+          name: "Tilly",
+          limit: 60,
+          goal: 60,
+          days: [
+            { s: 45, o: 75 },
+            { s: 60, o: 90 },
+            { s: 30, o: 105 },
+            { s: 60, o: 60 },
+            { s: 75, o: 45 },
+            { s: 45, o: 120 },
+            { s: 30, o: 90 }
+          ]
+        }
+      ]
+    };
+  }
+
+  var state = defaultState();
+
+  function clamp(n, lo, hi) {
+    n = Number(n) || 0;
+    if (n < lo) return lo;
+    if (n > hi) return hi;
+    return Math.round(n);
+  }
+
+  function sanitize(raw) {
+    if (!raw || typeof raw !== "object" || !Array.isArray(raw.kids) || raw.kids.length === 0) {
+      return defaultState();
+    }
+    var kids = [];
+    var maxId = 1;
+    for (var i = 0; i < raw.kids.length; i++) {
+      var k = raw.kids[i];
+      if (!k || typeof k !== "object") continue;
+      var id = Number(k.id) || (i + 1);
+      if (id > maxId) maxId = id;
+      var name = String(k.name || "Kid " + (i + 1)).trim().slice(0, 24) || ("Kid " + (i + 1));
+      var limit = clamp(k.limit !== undefined ? k.limit : 90, 15, 360);
+      var goal = clamp(k.goal !== undefined ? k.goal : 60, 15, 360);
+      var days = [];
+      for (var d = 0; d < 7; d++) {
+        var entry = (Array.isArray(k.days) && k.days[d]) ? k.days[d] : { s: 0, o: 0 };
+        days.push({ s: clamp(entry.s, 0, 720), o: clamp(entry.o, 0, 720) });
+      }
+      kids.push({ id: id, name: name, limit: limit, goal: goal, days: days });
+    }
+    if (kids.length === 0) return defaultState();
+    var activeKid = Number(raw.activeKid);
+    if (!kids.some(function(k){ return k.id === activeKid; })) activeKid = kids[0].id;
+    var activeDay = clamp(raw.activeDay, 0, 6);
+    var nextId = Math.max(Number(raw.nextId) || 1, maxId + 1);
+    return { v: 1, activeKid: activeKid, activeDay: activeDay, nextId: nextId, kids: kids };
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      state = raw ? sanitize(JSON.parse(raw)) : defaultState();
+    } catch (e) {
+      state = defaultState();
+    }
+    armedKidId = null;
+    resetArmed = false;
+    render();
+  }
+
+  function currentKid() {
+    for (var i = 0; i < state.kids.length; i++) {
+      if (state.kids[i].id === state.activeKid) return state.kids[i];
+    }
+    state.activeKid = state.kids[0].id;
+    return state.kids[0];
+  }
+
+  function fmtHM(mins) {
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return h + "h " + m + "m";
+  }
+
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (k === "className") node.className = attrs[k];
+        else node.setAttribute(k, attrs[k]);
+      }
+    }
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function svgEl(tag, attrs, text) {
+    var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    if (attrs) {
+      for (var k in attrs) node.setAttribute(k, String(attrs[k]));
+    }
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function renderChart(kid) {
+    var svg = document.getElementById("weekChart");
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+    var W = 360, H = 175;
+    var padL = 34, padR = 10, padT = 16, padB = 26;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+
+    var maxVal = kid.limit;
+    for (var i = 0; i < 7; i++) {
+      if (kid.days[i].s > maxVal) maxVal = kid.days[i].s;
+      if (kid.days[i].o > maxVal) maxVal = kid.days[i].o;
+    }
+    var yMax = Math.max(60, Math.ceil(maxVal / 30) * 30);
+
+    function yPos(val) {
+      return padT + plotH - (val / yMax) * plotH;
+    }
+
+    // Horizontal grid lines
+    var steps = 3;
+    for (var g = 0; g <= steps; g++) {
+      var v = Math.round((yMax / steps) * g);
+      var y = yPos(v);
+      svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#e5ece5", "stroke-width": 1 }));
+      svg.appendChild(svgEl("text", { x: padL - 5, y: y + 3.5, "text-anchor": "end", fill: "#687a6e", "font-size": 10, "font-weight": 700 }, v + "m"));
+    }
+
+    // Bars per day
+    var groupW = plotW / 7;
+    var barW = Math.min(14, (groupW - 10) / 2);
+    for (var d = 0; d < 7; d++) {
+      var cx = padL + groupW * d + groupW / 2;
+      var day = kid.days[d];
+
+      if (d === state.activeDay) {
+        svg.appendChild(svgEl("rect", {
+          x: padL + groupW * d + 2,
+          y: padT - 4,
+          width: groupW - 4,
+          height: plotH + 8,
+          rx: 6,
+          fill: "#f0f5f1"
+        }));
+      }
+
+      // Screen bar
+      var sH = (day.s / yMax) * plotH;
+      var sY = padT + plotH - sH;
+      svg.appendChild(svgEl("rect", {
+        x: cx - barW - 1.5,
+        y: sY,
+        width: barW,
+        height: Math.max(0, sH),
+        rx: 3,
+        fill: day.s > kid.limit ? "#c94632" : "#3b6fd8"
+      }));
+
+      // Outdoor bar
+      var oH = (day.o / yMax) * plotH;
+      var oY = padT + plotH - oH;
+      svg.appendChild(svgEl("rect", {
+        x: cx + 1.5,
+        y: oY,
+        width: barW,
+        height: Math.max(0, oH),
+        rx: 3,
+        fill: "#238653"
+      }));
+
+      // Day label
+      svg.appendChild(svgEl("text", {
+        x: cx,
+        y: H - 8,
+        "text-anchor": "middle",
+        fill: d === state.activeDay ? "#1b2820" : "#5a6b60",
+        "font-size": 11,
+        "font-weight": d === state.activeDay ? 900 : 700
+      }, DAYS[d]));
+    }
+
+    // Daily screen limit dashed line
+    var limY = yPos(kid.limit);
+    svg.appendChild(svgEl("line", {
+      x1: padL, y1: limY, x2: W - padR, y2: limY,
+      stroke: "#c94632", "stroke-width": 2, "stroke-dasharray": "5,4"
+    }));
+    svg.appendChild(svgEl("rect", { x: W - padR - 64, y: Math.max(2, limY - 15), width: 62, height: 14, rx: 4, fill: "#fdece9" }));
+    svg.appendChild(svgEl("text", {
+      x: W - padR - 33,
+      y: Math.max(12, limY - 5),
+      "text-anchor": "middle",
+      fill: "#c94632",
+      "font-size": 9.5,
+      "font-weight": 800
+    }, "Limit " + kid.limit + "m"));
+  }
+
+  function render() {
+    var kid = currentKid();
+    var day = kid.days[state.activeDay];
+
+    // Kid count
+    document.getElementById("kidCount").textContent = state.kids.length === 1 ? "1 kid" : (state.kids.length + " kids");
+    document.getElementById("activeKidName").textContent = kid.name;
+
+    // Kids chips
+    var kidsRow = document.getElementById("kidsRow");
+    while (kidsRow.firstChild) kidsRow.removeChild(kidsRow.firstChild);
+    state.kids.forEach(function(k){
+      var chip = el("div", { className: "kid-chip" + (k.id === kid.id ? " active" : ""), role: "button", tabindex: "0", "data-kid-id": String(k.id) });
+      var lbl = el("span", null, k.name);
+      chip.appendChild(lbl);
+      chip.addEventListener("click", function(ev){
+        if (ev.target && ev.target.classList && ev.target.classList.contains("kid-del")) return;
+        state.activeKid = k.id;
+        armedKidId = null;
+        resetArmed = false;
+        save();
+        render();
+      });
+      if (state.kids.length > 1) {
+        var del = el("button", {
+          type: "button",
+          className: "kid-del" + (armedKidId === k.id ? " armed" : ""),
+          "aria-label": "Remove " + k.name
+        }, armedKidId === k.id ? "Confirm?" : "×");
+        del.addEventListener("click", function(ev){
+          ev.stopPropagation();
+          if (armedKidId === k.id) {
+            state.kids = state.kids.filter(function(x){ return x.id !== k.id; });
+            if (state.activeKid === k.id) state.activeKid = state.kids[0].id;
+            armedKidId = null;
+            save();
+            render();
+          } else {
+            armedKidId = k.id;
+            render();
+          }
+        });
+        chip.appendChild(del);
+      }
+      kidsRow.appendChild(chip);
+    });
+
+    // Limit & goal
+    document.getElementById("limitVal").textContent = kid.limit + " min";
+    document.getElementById("goalVal").textContent = kid.goal + " min";
+
+    // Day tabs
+    document.getElementById("activeDayLabel").textContent = FULL_DAYS[state.activeDay];
+    var dayTotal = day.s + day.o;
+    document.getElementById("dayTotalPill").textContent = dayTotal + " min total";
+    var dayTabs = document.getElementById("dayTabs");
+    while (dayTabs.firstChild) dayTabs.removeChild(dayTabs.firstChild);
+    DAYS.forEach(function(dName, idx){
+      var btn = el("button", {
+        type: "button",
+        className: "day-tab" + (idx === state.activeDay ? " active" : ""),
+        "data-day": String(idx)
+      });
+      btn.appendChild(el("div", null, dName));
+      var dots = el("div", { className: "dot-row" });
+      if (kid.days[idx].s > 0) dots.appendChild(el("span", { className: "dot-s" }));
+      if (kid.days[idx].o > 0) dots.appendChild(el("span", { className: "dot-o" }));
+      btn.appendChild(dots);
+      btn.addEventListener("click", function(){
+        state.activeDay = idx;
+        resetArmed = false;
+        save();
+        render();
+      });
+      dayTabs.appendChild(btn);
+    });
+
+    // Status banner
+    var banner = document.getElementById("statusBanner");
+    var statusText = document.getElementById("statusText");
+    var outdoorBadge = document.getElementById("outdoorBadge");
+    var diff = kid.limit - day.s;
+    banner.className = "status-banner " + (diff < 0 ? "status-over" : (diff <= 15 ? "status-near" : "status-ok"));
+    if (diff > 0) statusText.textContent = "Under limit · " + diff + " min left";
+    else if (diff === 0) statusText.textContent = "At daily screen limit";
+    else statusText.textContent = "Over limit by " + Math.abs(diff) + " min";
+    outdoorBadge.textContent = day.o >= kid.goal ? ("Outdoor goal hit! (" + day.o + "m)") : ("Outdoor " + day.o + " / " + kid.goal + "m");
+
+    // Log cards
+    document.getElementById("screenMins").textContent = day.s + " min";
+    var sPctLim = Math.round((day.s / kid.limit) * 100);
+    document.getElementById("screenSub").textContent = sPctLim + "% of " + kid.limit + " min limit";
+
+    document.getElementById("outdoorMins").textContent = day.o + " min";
+    var oPctGoal = Math.round((day.o / kid.goal) * 100);
+    document.getElementById("outdoorSub").textContent = oPctGoal + "% of " + kid.goal + " min goal";
+
+    // Balance bar
+    var balS = dayTotal > 0 ? Math.round((day.s / dayTotal) * 100) : 0;
+    var balO = dayTotal > 0 ? (100 - balS) : 0;
+    document.getElementById("balScreen").style.width = balS + "%";
+    document.getElementById("balOutdoor").style.width = balO + "%";
+    document.getElementById("balScreenTxt").textContent = "Screen " + balS + "%";
+    document.getElementById("balOutdoorTxt").textContent = "Outdoor " + balO + "%";
+
+    // Weekly summary & chart
+    var weekS = 0, weekO = 0, daysOk = 0, loggedDays = 0;
+    for (var i = 0; i < 7; i++) {
+      weekS += kid.days[i].s;
+      weekO += kid.days[i].o;
+      if (kid.days[i].s <= kid.limit) daysOk++;
+      if (kid.days[i].s > 0 || kid.days[i].o > 0) loggedDays++;
+    }
+    document.getElementById("statScreen").textContent = fmtHM(weekS);
+    document.getElementById("statOutdoor").textContent = fmtHM(weekO);
+    document.getElementById("statDaysOk").textContent = daysOk + " / 7";
+
+    var winPill = document.getElementById("weekWinnerPill");
+    if (loggedDays === 0) winPill.textContent = "No time logged yet";
+    else if (weekO > weekS) winPill.textContent = "Outdoor leads by " + (weekO - weekS) + " min";
+    else if (weekS > weekO) winPill.textContent = "Screen leads by " + (weekS - weekO) + " min";
+    else winPill.textContent = "Dead even this week!";
+
+    renderChart(kid);
+
+    var resetBtn = document.getElementById("resetBtn");
+    resetBtn.className = "btn-reset" + (resetArmed ? " armed" : "");
+    resetBtn.textContent = resetArmed ? "Tap again to clear" : "Reset week";
+  }
+
+  // Events
+  document.getElementById("addKidBtn").addEventListener("click", function(){
+    var inp = document.getElementById("kidInput");
+    var name = inp.value.trim().slice(0, 24);
+    if (!name) return;
+    var id = state.nextId++;
+    state.kids.push({ id: id, name: name, limit: 90, goal: 60, days: emptyDays() });
+    state.activeKid = id;
+    inp.value = "";
+    armedKidId = null;
+    resetArmed = false;
+    save();
+    render();
+  });
+  document.getElementById("kidInput").addEventListener("keydown", function(ev){
+    if (ev.key === "Enter") document.getElementById("addKidBtn").click();
+  });
+
+  document.getElementById("limitDown").addEventListener("click", function(){
+    var kid = currentKid();
+    kid.limit = clamp(kid.limit - 15, 15, 360);
+    save(); render();
+  });
+  document.getElementById("limitUp").addEventListener("click", function(){
+    var kid = currentKid();
+    kid.limit = clamp(kid.limit + 15, 15, 360);
+    save(); render();
+  });
+  document.getElementById("goalDown").addEventListener("click", function(){
+    var kid = currentKid();
+    kid.goal = clamp(kid.goal - 15, 15, 360);
+    save(); render();
+  });
+  document.getElementById("goalUp").addEventListener("click", function(){
+    var kid = currentKid();
+    kid.goal = clamp(kid.goal + 15, 15, 360);
+    save(); render();
+  });
+
+  document.querySelectorAll(".tap-btn").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var kind = btn.getAttribute("data-kind");
+      var delta = Number(btn.getAttribute("data-delta")) || 0;
+      var day = currentKid().days[state.activeDay];
+      if (kind === "screen") day.s = clamp(day.s + delta, 0, 720);
+      else day.o = clamp(day.o + delta, 0, 720);
+      resetArmed = false;
+      save();
+      render();
+    });
+  });
+
+  document.getElementById("demoBtn").addEventListener("click", function(){
+    state = sampleState();
+    armedKidId = null;
+    resetArmed = false;
+    save();
+    render();
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", function(){
+    if (resetArmed) {
+      currentKid().days = emptyDays();
+      resetArmed = false;
+      save();
+      render();
+    } else {
+      resetArmed = true;
+      render();
+    }
+  });
+
+  window.Tracker = {
+    load: load,
+    getState: function(){ return JSON.parse(JSON.stringify(state)); },
+    setState: function(s){ state = sanitize(s); armedKidId = null; resetArmed = false; save(); render(); },
+    loadSample: function(){ state = sampleState(); armedKidId = null; resetArmed = false; save(); render(); }
+  };
+
+  load();
+})();
+</script>
+</body>
+</html>
